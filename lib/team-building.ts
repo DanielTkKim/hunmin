@@ -21,6 +21,14 @@ export const teamSizes = (total: number, teamCount: number): number[] | null => 
   return Array.from({ length: teamCount }, (_, i) => base + (i < extra ? 1 : 0))
 }
 
+// 팀당 인원을 기준으로 팀 수를 정한다. 14명을 4명씩이면 4팀이고, 인원은 teamSizes로 고르게 나뉜다(4·4·3·3).
+// 팀당 인원이 범위(1부터 전체 인원)를 벗어나면 null이다.
+export const teamCountForSize = (total: number, size: number): number | null => {
+  if (!Number.isInteger(total) || !Number.isInteger(size)) return null
+  if (total < 1 || size < 1 || size > total) return null
+  return Math.ceil(total / size)
+}
+
 // Fisher-Yates. 원본은 바꾸지 않는다. random은 테스트에서 정해진 값을 넣으려고 받는다.
 export const shuffle = <T>(items: readonly T[], random: () => number = Math.random): T[] => {
   const result = [...items]
