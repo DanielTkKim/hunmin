@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation"
 
-import { ClassPresence } from "@/components/class-presence"
+import { ClassLive } from "@/components/class-live"
+import { toMyTeam } from "@/lib/class-session"
 import { createClient } from "@/lib/supabase/server"
 
 function Notice({ title, children }: { title: string; children: React.ReactNode }) {
@@ -42,16 +43,18 @@ export default async function ClassPage() {
     )
   }
 
+  const { data: teamRows } = await supabase.rpc("my_team")
+
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
+    <main className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
       <h1 className="font-heading text-2xl font-semibold">
         안녕하세요, <span data-testid="my-nickname">{mine.out_nickname}</span>님
       </h1>
-      <p className="text-muted-foreground">수업이 곧 시작돼요.</p>
-      <ClassPresence
+      <ClassLive
         sessionId={mine.out_session_id}
         userId={claims.sub}
         nickname={mine.out_nickname}
+        initialTeam={toMyTeam(teamRows)}
       />
     </main>
   )

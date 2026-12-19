@@ -1,4 +1,4 @@
-import Link from "next/link"
+﻿import Link from "next/link"
 
 import { LogoutButton } from "@/components/logout-button"
 import { buttonVariants } from "@/components/ui/button"
@@ -13,7 +13,7 @@ export async function SiteHeader() {
 
   return (
     <header className="border-b">
-      <div className="mx-auto flex h-14 w-full max-w-4xl items-center justify-between px-6">
+      <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between px-6">
         <Link href="/" className="font-heading font-semibold">
           한국어 수업
         </Link>
@@ -22,7 +22,7 @@ export async function SiteHeader() {
           {isSignedIn && !isGuest && (
             <>
               <Link
-                href="/admin"
+                href="/admin/class"
                 className={buttonVariants({ variant: "ghost", size: "sm" })}
               >
                 수업 관리
