@@ -31,16 +31,30 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getClaims()
   const user = data?.claims
 
-  // 보호 대상은 /settings뿐이다.
   const { pathname } = request.nextUrl
-  const isProtected = pathname === "/settings" || pathname.startsWith("/settings/")
-  if (!user && isProtected) {
+  const isAnonymous = Boolean(user?.is_anonymous)
+  const under = (base: string) => pathname === base || pathname.startsWith(`${base}/`)
+
+  const redirectTo = (path: string, next?: string) => {
     const url = request.nextUrl.clone()
-    url.pathname = "/auth/login"
+    url.pathname = path
     url.search = ""
-    url.searchParams.set("next", pathname)
+    if (next) url.searchParams.set("next", next)
     return NextResponse.redirect(url)
   }
+
+  // 강사 전용: /admin, /settings. 로그인하지 않았으면 로그인으로, 게스트면 수업 화면으로 보낸다.
+  // 강사(admin) 여부는 JWT에 없으므로 페이지에서 profiles.role로 한 번 더 확인한다.
+  if (under("/admin") || under("/settings")) {
+    if (!user) return redirectTo("/auth/login", pathname)
+    if (isAnonymous) return redirectTo("/class")
+  }
+
+  // 게스트 전용: /class. 로그인하지 않았으면 처음 화면으로 보낸다.
+  if (under("/class") && !user) return redirectTo("/")
+
+  // 게스트가 강사 로그인 화면에 오면 수업 화면으로 돌려보낸다.
+  if (under("/auth/login") && isAnonymous) return redirectTo("/class")
 
   // supabaseResponse를 그대로 반환해야 브라우저와 서버의 쿠키가 어긋나지 않는다.
   return supabaseResponse

@@ -7,17 +7,26 @@ import { createClient } from "@/lib/supabase/server"
 export async function SiteHeader() {
   const supabase = await createClient()
   const { data } = await supabase.auth.getClaims()
-  const isSignedIn = Boolean(data?.claims)
+  const claims = data?.claims
+  const isSignedIn = Boolean(claims)
+  const isGuest = Boolean(claims?.is_anonymous)
 
   return (
     <header className="border-b">
       <div className="mx-auto flex h-14 w-full max-w-4xl items-center justify-between px-6">
         <Link href="/" className="font-heading font-semibold">
-          Hunmin
+          한국어 수업
         </Link>
         <nav className="flex items-center gap-2">
-          {isSignedIn ? (
+          {isSignedIn && isGuest && <LogoutButton label="나가기" />}
+          {isSignedIn && !isGuest && (
             <>
+              <Link
+                href="/admin"
+                className={buttonVariants({ variant: "ghost", size: "sm" })}
+              >
+                수업 관리
+              </Link>
               <Link
                 href="/settings"
                 className={buttonVariants({ variant: "ghost", size: "sm" })}
@@ -26,12 +35,13 @@ export async function SiteHeader() {
               </Link>
               <LogoutButton />
             </>
-          ) : (
+          )}
+          {!isSignedIn && (
             <Link
               href="/auth/login"
-              className={buttonVariants({ variant: "default", size: "sm" })}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
             >
-              로그인
+              선생님 로그인
             </Link>
           )}
         </nav>
