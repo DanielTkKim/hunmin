@@ -29,6 +29,7 @@ import {
   POOL,
   removeTeam,
   splitIntoTeams,
+  teamCountForSize,
   validateDraft,
   type Destination,
   type Draft,
@@ -106,6 +107,8 @@ function Builder({
   const [publishedSig, setPublishedSig] = useState<string | null>(() =>
     published ? signature(published) : null
   )
+  // 나누는 기준: count는 팀 개수, size는 팀당 인원
+  const [splitBy, setSplitBy] = useState<"count" | "size">("count")
   const [teamCountText, setTeamCountText] = useState("")
   const [splitError, setSplitError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -171,7 +174,23 @@ function Builder({
     setDraft({ kind: "teams", teams })
   }
 
-  const handleSplit = () => split(Number(teamCountText))
+  const handleSplit = () => {
+    const value = Number(teamCountText)
+    if (splitBy === "count") {
+      split(value)
+      return
+    }
+    const teamCount = teamCountForSize(onlineStudents.length, value)
+    if (teamCount === null) {
+      setSplitError(
+        onlineStudents.length === 0
+          ? "접속한 학생이 없어요."
+          : `팀당 인원은 1부터 ${onlineStudents.length} 사이의 숫자로 써 주세요.`
+      )
+      return
+    }
+    split(teamCount)
+  }
   const handleReshuffle = () => split(draft.teams.length)
 
   const handleDragStart = (event: DragStartEvent) => setActiveId(String(event.active.id))
@@ -261,7 +280,33 @@ function Builder({
 
           <div className="flex items-end gap-2">
             <div className="grid gap-1">
-              <Label htmlFor="team-count">팀 개수</Label>
+              <div role="group" aria-label="나누는 기준" className="flex gap-1">
+                {(
+                  [
+                    ["count", "팀 개수"],
+                    ["size", "팀당 인원"],
+                  ] as const
+                ).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={splitBy === value}
+                    onClick={() => {
+                      setSplitBy(value)
+                      setSplitError(null)
+                    }}
+                    className={cn(
+                      "min-h-9 rounded-md border px-2 text-sm",
+                      splitBy === value ? "bg-muted font-medium" : "text-muted-foreground"
+                    )}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <Label htmlFor="team-count" className="sr-only">
+                {splitBy === "count" ? "팀 개수" : "팀당 인원"}
+              </Label>
               <Input
                 id="team-count"
                 inputMode="numeric"

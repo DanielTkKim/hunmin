@@ -9,6 +9,7 @@ import {
   removeTeam,
   shuffle,
   splitIntoTeams,
+  teamCountForSize,
   teamSizes,
   unassignedIds,
   validateDraft,
@@ -36,6 +37,28 @@ describe("teamSizes", () => {
     expect(teamSizes(5, 6)).toBeNull()
     expect(teamSizes(5, 2.5)).toBeNull()
     expect(teamSizes(0, 1)).toBeNull()
+  })
+})
+
+describe("teamCountForSize", () => {
+  test("올림해서 팀 수를 정하고 인원은 고르게 나뉜다", () => {
+    expect(teamCountForSize(14, 4)).toBe(4)
+    expect(teamSizes(14, 4)).toEqual([4, 4, 3, 3])
+  })
+
+  test("나누어떨어지면 그대로다", () => {
+    expect(teamCountForSize(12, 3)).toBe(4)
+  })
+
+  test("팀당 인원이 전체 인원이면 1팀이다", () => {
+    expect(teamCountForSize(5, 5)).toBe(1)
+  })
+
+  test("범위를 벗어나거나 정수가 아니면 null이다", () => {
+    expect(teamCountForSize(5, 0)).toBeNull()
+    expect(teamCountForSize(5, 6)).toBeNull()
+    expect(teamCountForSize(5, 1.5)).toBeNull()
+    expect(teamCountForSize(0, 1)).toBeNull()
   })
 })
 
