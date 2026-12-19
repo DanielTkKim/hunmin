@@ -34,6 +34,13 @@ export const TEAM_CHANGED_EVENT = "team_changed"
 // 수업을 끝내면 참가자 기록이 지워지므로, 학생 화면은 다시 불러와서는 알 수 없다.
 export const CLASS_ENDED_EVENT = "class_ended"
 
+// 강사가 활동을 시작하거나 결과를 열면 보낸다. 학생 화면이 my_activity()를 다시 부른다.
+export const ACTIVITY_CHANGED_EVENT = "activity_changed"
+
+// 학생이 제출하거나 취소하면 보낸다. 강사 화면이 run_progress()를 다시 부른다.
+// 누구나 보낼 수 있지만 다시 불러오라는 알림일 뿐이라 내용을 속일 수 없다.
+export const SUBMISSION_CHANGED_EVENT = "submission_changed"
+
 // join_class_session()이 raise exception으로 보내는 메시지를 학생에게 보여 줄 문구로 바꾼다.
 export const joinErrorMessage = (message: string) => {
   switch (message) {
