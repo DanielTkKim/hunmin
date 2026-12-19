@@ -1,11 +1,13 @@
 "use client"
 
+import Link from "next/link"
 import { QRCodeSVG } from "qrcode.react"
 import { useRouter } from "next/navigation"
 import { useState, useSyncExternalStore } from "react"
 
+import { ManualAddStudents } from "@/components/manual-add-students"
 import { ParticipantList } from "@/components/participant-list"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Card,
   CardContent,
@@ -13,8 +15,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { buildJoinUrl, type ClassSession } from "@/lib/class-session"
+import { buildJoinUrl, isPresent, type ClassSession } from "@/lib/class-session"
 import { createClient } from "@/lib/supabase/client"
+import { useClassChannel } from "@/lib/use-class-channel"
 
 const noopSubscribe = () => () => {}
 const getOrigin = () => window.location.origin
@@ -28,12 +31,7 @@ export function AdminDashboard({
   const [session, setSession] = useState<ClassSession | null>(initialSession)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
-  const [large, setLarge] = useState(false)
   const router = useRouter()
-  const origin = useSyncExternalStore(noopSubscribe, getOrigin, getServerOrigin)
-
-  const joinUrl = session && origin ? buildJoinUrl(origin, session.join_token) : ""
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true)
@@ -66,7 +64,6 @@ export function AdminDashboard({
         .eq("id", session.id)
       if (error) throw error
       setSession(null)
-      setLarge(false)
       router.refresh()
     })
 
@@ -81,11 +78,20 @@ export function AdminDashboard({
       setSession(data as ClassSession)
     })
 
-  const copyLink = async () => {
-    await navigator.clipboard.writeText(joinUrl)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-  }
+  // 입장 완료: 팀 빌딩 단계를 열고 팀 빌딩 화면으로 간다. 입장은 계속 열려 있다.
+  const finishJoining = () =>
+    run(async () => {
+      if (!session) return
+      const supabase = createClient()
+      const { data, error } = await supabase.rpc("start_team_building", {
+        p_session_id: session.id,
+      })
+      if (error) throw error
+      setSession(data as ClassSession)
+      router.push("/admin/team-building")
+      // 왼쪽 메뉴의 팀 빌딩 잠금을 풀려면 layout을 다시 불러와야 한다.
+      router.refresh()
+    })
 
   if (!session) {
     return (
@@ -110,6 +116,49 @@ export function AdminDashboard({
         </CardContent>
       </Card>
     )
+  }
+
+  return (
+    <OpenSession
+      key={session.id}
+      session={session}
+      busy={busy}
+      error={error}
+      onRotate={rotateToken}
+      onClose={closeSession}
+      onFinishJoining={finishJoining}
+    />
+  )
+}
+
+function OpenSession({
+  session,
+  busy,
+  error,
+  onRotate,
+  onClose,
+  onFinishJoining,
+}: {
+  session: ClassSession
+  busy: boolean
+  error: string | null
+  onRotate: () => void
+  onClose: () => void
+  onFinishJoining: () => void
+}) {
+  const [copied, setCopied] = useState(false)
+  const [large, setLarge] = useState(false)
+  const origin = useSyncExternalStore(noopSubscribe, getOrigin, getServerOrigin)
+  const { participants, onlineIds, connected, reload } = useClassChannel(session.id)
+
+  const joinUrl = origin ? buildJoinUrl(origin, session.join_token) : ""
+  const onlineCount = participants.filter((p) => isPresent(p, onlineIds)).length
+  const teamBuildingStarted = Boolean(session.team_building_started_at)
+
+  const copyLink = async () => {
+    await navigator.clipboard.writeText(joinUrl)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
   }
 
   return (
@@ -150,10 +199,10 @@ export function AdminDashboard({
               <Button variant="outline" size="sm" onClick={() => setLarge(true)}>
                 크게 보기
               </Button>
-              <Button variant="outline" size="sm" onClick={rotateToken} disabled={busy}>
+              <Button variant="outline" size="sm" onClick={onRotate} disabled={busy}>
                 QR 다시 만들기
               </Button>
-              <Button variant="destructive" size="sm" onClick={closeSession} disabled={busy}>
+              <Button variant="destructive" size="sm" onClick={onClose} disabled={busy}>
                 수업 종료
               </Button>
             </div>
@@ -169,7 +218,49 @@ export function AdminDashboard({
         </CardContent>
       </Card>
 
-      <ParticipantList key={session.id} sessionId={session.id} />
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg font-medium tracking-normal">
+            다음 활동: 팀 빌딩
+          </CardTitle>
+          <CardDescription>
+            학생이 다 들어오면 입장 완료를 눌러 주세요. 그 뒤에 들어오는 학생도 팀 빌딩 화면에서 더할 수 있어요.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          {teamBuildingStarted ? (
+            <Link
+              href="/admin/team-building"
+              className={buttonVariants({ className: "w-fit" })}
+            >
+              팀 빌딩으로 가기
+            </Link>
+          ) : (
+            <>
+              <Button
+                onClick={onFinishJoining}
+                disabled={busy || onlineCount === 0}
+                className="w-fit"
+              >
+                입장 완료
+              </Button>
+              {onlineCount === 0 && (
+                <p className="text-sm text-muted-foreground">
+                  접속한 학생이 있어야 누를 수 있어요.
+                </p>
+              )}
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      <ParticipantList
+        participants={participants}
+        onlineIds={onlineIds}
+        connected={connected}
+      />
+
+      <ManualAddStudents sessionId={session.id} onChanged={reload} />
 
       {large && joinUrl && (
         <div
