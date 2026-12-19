@@ -1,34 +1,50 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import type { RealtimeChannel } from "@supabase/supabase-js"
+import { useCallback, useEffect, useRef, useState } from "react"
 
+import { WordOrderStudent } from "@/components/word-order-student"
 import {
+  ACTIVITY_CHANGED_EVENT,
   CLASS_ENDED_EVENT,
   classChannelName,
+  SUBMISSION_CHANGED_EVENT,
   TEAM_CHANGED_EVENT,
   toMyTeam,
   type MyTeam,
 } from "@/lib/class-session"
 import { createClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
+import { submitErrorMessage, toMyActivity, type MyActivity } from "@/lib/word-order"
 
-// 학생의 수업 화면. 한 채널로 두 가지를 한다.
+// 학생의 수업 화면. 한 채널로 세 가지를 한다.
 // 1) 접속해 있다고 강사 화면에 알린다(Presence). 탭을 닫거나 연결이 끊기면 저절로 빠진다.
 // 2) 강사가 팀을 완료하면 신호를 받아 자기 팀을 다시 불러온다(Broadcast).
+// 3) 강사가 활동을 시작하거나 결과를 열면 신호를 받아 활동을 다시 불러온다. 제출하면 강사에게 알린다.
 export function ClassLive({
   sessionId,
   userId,
   nickname,
   initialTeam,
+  initialActivity,
 }: {
   sessionId: string
   userId: string
   nickname: string
   initialTeam: MyTeam | null
+  initialActivity: MyActivity | null
 }) {
   const [connected, setConnected] = useState(false)
   const [team, setTeam] = useState<MyTeam | null>(initialTeam)
+  const [activity, setActivity] = useState<MyActivity | null>(initialActivity)
   const [ended, setEnded] = useState(false)
+  const channelRef = useRef<RealtimeChannel | null>(null)
+
+  const refreshActivity = useCallback(async () => {
+    const supabase = createClient()
+    const { data } = await supabase.rpc("my_activity")
+    setActivity(toMyActivity(data))
+  }, [])
 
   useEffect(() => {
     const supabase = createClient()
@@ -42,6 +58,7 @@ export function ClassLive({
     const channel = supabase.channel(classChannelName(sessionId), {
       config: { private: true, presence: { key: userId } },
     })
+    channelRef.current = channel
 
     const start = async () => {
       await supabase.realtime.setAuth()
@@ -51,6 +68,9 @@ export function ClassLive({
         .on("broadcast", { event: TEAM_CHANGED_EVENT }, () => {
           void refreshTeam()
         })
+        .on("broadcast", { event: ACTIVITY_CHANGED_EVENT }, () => {
+          void refreshActivity()
+        })
         .on("broadcast", { event: CLASS_ENDED_EVENT }, () => {
           setEnded(true)
         })
@@ -59,7 +79,7 @@ export function ClassLive({
           if (status === "SUBSCRIBED") {
             await channel.track({ nickname })
             // 연결이 끊긴 사이에 놓친 신호가 있을 수 있어서 연결될 때마다 한 번 더 불러온다.
-            await refreshTeam()
+            await Promise.all([refreshTeam(), refreshActivity()])
           }
         })
     }
@@ -67,9 +87,48 @@ export function ClassLive({
 
     return () => {
       cancelled = true
+      channelRef.current = null
       void supabase.removeChannel(channel)
     }
-  }, [sessionId, userId, nickname])
+  }, [sessionId, userId, nickname, refreshActivity])
+
+  const notifySubmission = async () => {
+    await channelRef.current?.send({
+      type: "broadcast",
+      event: SUBMISSION_CHANGED_EVENT,
+      payload: {},
+    })
+  }
+
+  // 제출하거나 취소한 뒤 강사에게 알리고 내 상태를 다시 불러온다. 실패하면 보여 줄 문구를 돌려준다.
+  const submit = async (answers: Record<string, string>) => {
+    if (!activity) return null
+    const supabase = createClient()
+    const { error } = await supabase.rpc("submit_answers", {
+      p_run_id: activity.runId,
+      p_answers: answers,
+    })
+    if (error) {
+      await refreshActivity()
+      return submitErrorMessage(error.message)
+    }
+    await notifySubmission()
+    await refreshActivity()
+    return null
+  }
+
+  const cancelSubmission = async () => {
+    if (!activity) return null
+    const supabase = createClient()
+    const { error } = await supabase.rpc("cancel_submission", { p_run_id: activity.runId })
+    if (error) {
+      await refreshActivity()
+      return submitErrorMessage(error.message)
+    }
+    await notifySubmission()
+    await refreshActivity()
+    return null
+  }
 
   if (ended) {
     return (
@@ -83,8 +142,19 @@ export function ClassLive({
   }
 
   return (
-    <div className="flex w-full max-w-sm flex-col items-center gap-6">
-      <TeamPanel team={team} nickname={nickname} />
+    <div
+      className={cn(
+        "flex w-full flex-col items-center gap-6",
+        activity ? "max-w-xl" : "max-w-sm"
+      )}
+    >
+      {activity && (
+        <WordOrderStudent activity={activity} onSubmit={submit} onCancel={cancelSubmission} />
+      )}
+      {/* 문제를 풀고 있을 때는 문제에 집중하도록 팀 안내를 숨긴다. */}
+      {(!activity || activity.status === "revealed") && (
+        <TeamPanel team={team} nickname={nickname} />
+      )}
       <p className="text-sm text-muted-foreground" aria-live="polite">
         {connected ? "선생님과 연결됐어요." : "연결하는 중..."}
       </p>

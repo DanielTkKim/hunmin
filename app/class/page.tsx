@@ -2,6 +2,7 @@ import { redirect } from "next/navigation"
 
 import { ClassLive } from "@/components/class-live"
 import { toMyTeam } from "@/lib/class-session"
+import { toMyActivity } from "@/lib/word-order"
 import { createClient } from "@/lib/supabase/server"
 
 function Notice({ title, children }: { title: string; children: React.ReactNode }) {
@@ -44,6 +45,7 @@ export default async function ClassPage() {
   }
 
   const { data: teamRows } = await supabase.rpc("my_team")
+  const { data: activityRows } = await supabase.rpc("my_activity")
 
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
@@ -55,6 +57,7 @@ export default async function ClassPage() {
         userId={claims.sub}
         nickname={mine.out_nickname}
         initialTeam={toMyTeam(teamRows)}
+        initialActivity={toMyActivity(activityRows)}
       />
     </main>
   )
