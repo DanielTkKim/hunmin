@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { createClient } from "@/lib/supabase/client"
 
-export function LogoutButton() {
+export function LogoutButton({ label = "로그아웃" }: { label?: string }) {
   const router = useRouter()
 
   const logout = async () => {
@@ -18,7 +18,7 @@ export function LogoutButton() {
 
   return (
     <Button variant="outline" size="sm" onClick={logout}>
-      로그아웃
+      {label}
     </Button>
   )
 }
