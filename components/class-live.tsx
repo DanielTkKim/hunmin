@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 
 import {
+  CLASS_ENDED_EVENT,
   classChannelName,
   TEAM_CHANGED_EVENT,
   toMyTeam,
@@ -27,6 +28,7 @@ export function ClassLive({
 }) {
   const [connected, setConnected] = useState(false)
   const [team, setTeam] = useState<MyTeam | null>(initialTeam)
+  const [ended, setEnded] = useState(false)
 
   useEffect(() => {
     const supabase = createClient()
@@ -49,6 +51,9 @@ export function ClassLive({
         .on("broadcast", { event: TEAM_CHANGED_EVENT }, () => {
           void refreshTeam()
         })
+        .on("broadcast", { event: CLASS_ENDED_EVENT }, () => {
+          setEnded(true)
+        })
         .subscribe(async (status) => {
           setConnected(status === "SUBSCRIBED")
           if (status === "SUBSCRIBED") {
@@ -65,6 +70,17 @@ export function ClassLive({
       void supabase.removeChannel(channel)
     }
   }, [sessionId, userId, nickname])
+
+  if (ended) {
+    return (
+      <div className="flex w-full max-w-sm flex-col items-center gap-2 text-center">
+        <p className="font-heading text-xl font-semibold">수업이 끝났어요</p>
+        <p className="text-muted-foreground">
+          다음 수업에는 선생님께 새 QR을 받아서 들어오세요.
+        </p>
+      </div>
+    )
+  }
 
   return (
     <div className="flex w-full max-w-sm flex-col items-center gap-6">
