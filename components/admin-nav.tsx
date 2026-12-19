@@ -14,6 +14,7 @@ export function AdminNav({ teamBuildingReady }: { teamBuildingReady: boolean }) 
   const items: Item[] = [
     { href: "/admin/class", label: "수업 관리" },
     { href: "/admin/team-building", label: "팀 빌딩", locked: !teamBuildingReady },
+    { href: "/admin/activities", label: "활동" },
   ]
 
   return (
