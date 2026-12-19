@@ -21,7 +21,7 @@ export const ACTIVITY_TABS: ActivityTab[] = [
     activities: [
       {
         slug: "word-order",
-        title: "단어 순서에 맞춰 문장쓰기",
+        title: "단어 순서에 맞춰 문장 쓰기",
         description: "단어를 순서대로 이어서 한 문장을 써요",
       },
     ],

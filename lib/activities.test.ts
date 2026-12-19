@@ -22,9 +22,9 @@ describe("resolveActivityTab", () => {
 })
 
 describe("활동 찾기", () => {
-  test("쓰기의 첫 활동은 단어 순서에 맞춰 문장쓰기다", () => {
-    expect(resolveActivityTab("writing").activities[0].title).toBe("단어 순서에 맞춰 문장쓰기")
-    expect(findActivity("writing", "word-order")?.title).toBe("단어 순서에 맞춰 문장쓰기")
+  test("쓰기의 첫 활동은 단어 순서에 맞춰 문장 쓰기다", () => {
+    expect(resolveActivityTab("writing").activities[0].title).toBe("단어 순서에 맞춰 문장 쓰기")
+    expect(findActivity("writing", "word-order")?.title).toBe("단어 순서에 맞춰 문장 쓰기")
   })
 
   test("없는 활동이나 다른 탭의 활동은 undefined다", () => {
