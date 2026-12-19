@@ -30,6 +30,10 @@ export const classChannelName = (sessionId: string) => `class:${sessionId}`
 // 강사가 팀 구성을 완료하면 이 이벤트를 보낸다. 내용은 싣지 않고, 학생 화면이 my_team()을 다시 부른다.
 export const TEAM_CHANGED_EVENT = "team_changed"
 
+// 강사가 수업을 끝내면 이 이벤트를 보낸다. 학생 화면이 "수업이 끝났어요"로 바뀐다.
+// 수업을 끝내면 참가자 기록이 지워지므로, 학생 화면은 다시 불러와서는 알 수 없다.
+export const CLASS_ENDED_EVENT = "class_ended"
+
 // join_class_session()이 raise exception으로 보내는 메시지를 학생에게 보여 줄 문구로 바꾼다.
 export const joinErrorMessage = (message: string) => {
   switch (message) {

@@ -58,10 +58,10 @@ export function AdminDashboard({
     run(async () => {
       if (!session) return
       const supabase = createClient()
-      const { error } = await supabase
-        .from("class_sessions")
-        .update({ status: "closed" })
-        .eq("id", session.id)
+      // 참가자 기록까지 한 번에 지우는 서버 함수다. 학생 화면 안내는 호출 전에 OpenSession이 보낸다.
+      const { error } = await supabase.rpc("end_class_session", {
+        p_session_id: session.id,
+      })
       if (error) throw error
       setSession(null)
       router.refresh()
@@ -149,7 +149,15 @@ function OpenSession({
   const [copied, setCopied] = useState(false)
   const [large, setLarge] = useState(false)
   const origin = useSyncExternalStore(noopSubscribe, getOrigin, getServerOrigin)
-  const { participants, onlineIds, connected, reload } = useClassChannel(session.id)
+  const { participants, onlineIds, connected, reload, notifyClassEnded } =
+    useClassChannel(session.id)
+  const [confirmingEnd, setConfirmingEnd] = useState(false)
+
+  const endClass = async () => {
+    // 끝낸 뒤에는 학생이 이 채널에 들어올 수 없으므로 먼저 알린다.
+    await notifyClassEnded()
+    onClose()
+  }
 
   const joinUrl = origin ? buildJoinUrl(origin, session.join_token) : ""
   const onlineCount = participants.filter((p) => isPresent(p, onlineIds)).length
@@ -202,10 +210,44 @@ function OpenSession({
               <Button variant="outline" size="sm" onClick={onRotate} disabled={busy}>
                 QR 다시 만들기
               </Button>
-              <Button variant="destructive" size="sm" onClick={onClose} disabled={busy}>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => setConfirmingEnd(true)}
+                disabled={busy || confirmingEnd}
+              >
                 수업 종료
               </Button>
             </div>
+            {confirmingEnd && (
+              <div
+                role="alertdialog"
+                aria-label="수업 종료 확인"
+                className="flex flex-col gap-3 rounded-md border border-destructive/40 p-3"
+              >
+                <p className="text-sm">
+                  수업을 끝낼까요? 이번 수업에 들어온 학생 {participants.length}명의 이름과 팀 기록이 모두 지워지고, 되돌릴 수 없어요.
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    variant="destructive"
+                    className="min-h-11"
+                    onClick={() => void endClass()}
+                    disabled={busy}
+                  >
+                    끝내고 지우기
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="min-h-11"
+                    onClick={() => setConfirmingEnd(false)}
+                    disabled={busy}
+                  >
+                    취소
+                  </Button>
+                </div>
+              </div>
+            )}
             <p className="text-sm text-muted-foreground">
               QR을 다시 만들면 이전 QR로는 들어올 수 없어요. 이미 들어온 학생은 그대로예요.
             </p>

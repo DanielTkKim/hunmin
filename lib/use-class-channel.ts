@@ -4,6 +4,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js"
 import { useCallback, useEffect, useRef, useState } from "react"
 
 import {
+  CLASS_ENDED_EVENT,
   classChannelName,
   TEAM_CHANGED_EVENT,
   type Participant,
@@ -75,8 +76,17 @@ export function useClassChannel(sessionId: string) {
     })
   }, [])
 
+  // 수업이 끝난다고 학생 화면에 알린다. 수업을 끝내기 직전에 보낸다.
+  const notifyClassEnded = useCallback(async () => {
+    await channelRef.current?.send({
+      type: "broadcast",
+      event: CLASS_ENDED_EVENT,
+      payload: {},
+    })
+  }, [])
+
   // 강사가 학생을 직접 추가하거나 지운 뒤 명단을 다시 불러온다.
   const reload = useCallback(() => reloadRef.current(), [])
 
-  return { participants, onlineIds, connected, notifyTeamChanged, reload }
+  return { participants, onlineIds, connected, notifyTeamChanged, notifyClassEnded, reload }
 }
