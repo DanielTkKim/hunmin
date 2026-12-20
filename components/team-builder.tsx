@@ -273,50 +273,58 @@ function Builder({
       </header>
 
       <section aria-label="팀 만들기" className="flex flex-col gap-4 rounded-lg border p-4">
-        <div className="flex flex-wrap items-end gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <Button variant="outline" className="min-h-11" onClick={handleAll} disabled={!ready}>
-            전체 하나로
+            개인 활동
           </Button>
 
-          <div className="flex items-end gap-2">
-            <div className="grid gap-1">
-              <div role="group" aria-label="나누는 기준" className="flex gap-1">
-                {(
-                  [
-                    ["count", "팀 개수"],
-                    ["size", "팀당 인원"],
-                  ] as const
-                ).map(([value, label]) => (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={splitBy === value}
-                    onClick={() => {
-                      setSplitBy(value)
-                      setSplitError(null)
-                    }}
-                    className={cn(
-                      "min-h-9 rounded-md border px-2 text-sm",
-                      splitBy === value ? "bg-muted font-medium" : "text-muted-foreground"
-                    )}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <Label htmlFor="team-count" className="sr-only">
-                {splitBy === "count" ? "팀 개수" : "팀당 인원"}
-              </Label>
+          {/* 팀으로 나누기: 기준 선택, 숫자 입력, 실행이 한 줄에 같은 높이로 놓인다. */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div
+              role="group"
+              aria-label="나누는 기준"
+              className="flex h-11 items-center gap-1 rounded-lg border p-1"
+            >
+              {(
+                [
+                  ["count", "팀 개수"],
+                  ["size", "팀당 인원"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={splitBy === value}
+                  onClick={() => {
+                    setSplitBy(value)
+                    setSplitError(null)
+                  }}
+                  className={cn(
+                    "h-full rounded-md px-3 text-sm",
+                    splitBy === value ? "bg-muted font-medium" : "text-muted-foreground"
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <Label htmlFor="team-count" className="sr-only">
+              {splitBy === "count" ? "팀 개수" : "팀당 인원"}
+            </Label>
+            <div className="flex items-center gap-1.5">
               <Input
                 id="team-count"
                 inputMode="numeric"
-                className="h-11 w-24"
+                className="h-11 w-16 text-center"
                 value={teamCountText}
                 onChange={(e) => setTeamCountText(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") handleSplit()
                 }}
               />
+              <span aria-hidden className="text-sm text-muted-foreground">
+                {splitBy === "count" ? "개" : "명"}
+              </span>
             </div>
             <Button className="min-h-11" onClick={handleSplit} disabled={!ready}>
               나누기
