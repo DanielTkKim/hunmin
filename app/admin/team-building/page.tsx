@@ -3,6 +3,7 @@ import Link from "next/link"
 import { TeamBuilder } from "@/components/team-builder"
 import { buttonVariants } from "@/components/ui/button"
 import { getOpenSession, requireAdmin } from "@/lib/admin-guard"
+import { createClient } from "@/lib/supabase/server"
 import type { Draft } from "@/lib/team-building"
 
 type PublishedBuild = {
@@ -25,8 +26,19 @@ function Notice({ title, children }: { title: string; children: React.ReactNode 
 }
 
 export default async function TeamBuildingPage() {
-  const { supabase } = await requireAdmin()
-  const session = await getOpenSession(supabase)
+  // 강사 확인, 열린 수업, 완료한 구성 조회를 동시에 시작한다. 조회는 RLS가 막으므로 강사가 아니면 빈 결과만 온다.
+  // 구성은 열린 수업에 속한 것만 한 번에 가져와서 수업 id를 기다리지 않는다.
+  const supabase = await createClient()
+  const [, session, buildResult] = await Promise.all([
+    requireAdmin(),
+    getOpenSession(supabase),
+    supabase
+      .from("team_builds")
+      .select("mode, teams(number, team_members(participant_id)), class_sessions!inner(status, expires_at)")
+      .eq("class_sessions.status", "open")
+      .gt("class_sessions.expires_at", new Date().toISOString())
+      .maybeSingle<PublishedBuild>(),
+  ])
 
   if (!session) {
     return (
@@ -44,11 +56,7 @@ export default async function TeamBuildingPage() {
   }
 
   // 이미 완료한 구성이 있으면 초안이 없을 때 그 구성에서 이어서 한다.
-  const { data: build } = await supabase
-    .from("team_builds")
-    .select("mode, teams(number, team_members(participant_id))")
-    .eq("session_id", session.id)
-    .maybeSingle<PublishedBuild>()
+  const build = buildResult.data
 
   const published: Draft | null = build
     ? {
