@@ -1,25 +1,11 @@
 "use client"
 
-import {
-  DndContext,
-  DragOverlay,
-  KeyboardSensor,
-  MouseSensor,
-  TouchSensor,
-  useDraggable,
-  useDroppable,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-  type DragStartEvent,
-} from "@dnd-kit/core"
 import { useRouter } from "next/navigation"
 import { useEffect, useState, useSyncExternalStore } from "react"
 
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { ManualAddStudents } from "@/components/manual-add-students"
+import { SplitControls, StudentCard, TeamBoard } from "@/components/team-board"
 import { isPresent, publishErrorMessage, type Participant } from "@/lib/class-session"
 import { createClient } from "@/lib/supabase/client"
 import {
@@ -30,12 +16,10 @@ import {
   POOL,
   removeTeam,
   splitIntoTeams,
-  teamCountForSize,
   validateDraft,
   type Destination,
   type Draft,
 } from "@/lib/team-building"
-import { cn } from "@/lib/utils"
 import { useClassChannel } from "@/lib/use-class-channel"
 
 const noopSubscribe = () => () => {}
@@ -68,10 +52,6 @@ const loadDraft = (sessionId: string): Draft | null => {
 // 팀 안의 순서는 의미가 없으므로 정렬해서 비교한다.
 const signature = (draft: Draft) =>
   JSON.stringify({ k: draft.kind, t: draft.teams.map((team) => [...team].sort()) })
-
-const columnId = (index: number) => `team-${index}`
-const parseColumnId = (id: string): Destination =>
-  id === POOL ? POOL : Number(id.replace("team-", ""))
 
 export function TeamBuilder(props: {
   sessionId: string
@@ -110,25 +90,13 @@ function Builder({
   const [publishedSig, setPublishedSig] = useState<string | null>(() =>
     published ? signature(published) : null
   )
-  // 나누는 기준: count는 팀 개수, size는 팀당 인원
-  const [splitBy, setSplitBy] = useState<"count" | "size">("count")
-  const [teamCountText, setTeamCountText] = useState("")
-  const [splitError, setSplitError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const [publishError, setPublishError] = useState<string | null>(null)
-  const [activeId, setActiveId] = useState<string | null>(null)
 
   useEffect(() => {
     window.localStorage.setItem(draftKey(sessionId), JSON.stringify(draft))
   }, [draft, sessionId])
-
-  const sensors = useSensors(
-    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
-    // 길게 눌러야 끌려서, 짧게 밀어 스크롤할 때는 카드가 따라가지 않는다.
-    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
-    useSensor(KeyboardSensor)
-  )
 
   const byId = new Map(participants.map((p) => [p.id, p]))
   const isOnline = (p: Participant) => isPresent(p, onlineIds)
@@ -155,52 +123,14 @@ function Builder({
   const move = (id: string, to: Destination) =>
     setDraft((current) => moveStudent(current, id, to))
 
-  const handleAll = () => {
-    setSplitError(null)
-    setDraft(allTogether(onlineStudents.map((p) => p.id)))
-  }
+  const handleAll = () => setDraft(allTogether(onlineStudents.map((p) => p.id)))
 
   const split = (teamCount: number) => {
     const teams = splitIntoTeams(
       onlineStudents.map((p) => p.id),
       teamCount
     )
-    if (!teams) {
-      setSplitError(
-        onlineStudents.length === 0
-          ? "접속한 학생이 없어요."
-          : `팀 개수는 1부터 ${onlineStudents.length} 사이의 숫자로 써 주세요.`
-      )
-      return
-    }
-    setSplitError(null)
-    setDraft({ kind: "teams", teams })
-  }
-
-  const handleSplit = () => {
-    const value = Number(teamCountText)
-    if (splitBy === "count") {
-      split(value)
-      return
-    }
-    const teamCount = teamCountForSize(onlineStudents.length, value)
-    if (teamCount === null) {
-      setSplitError(
-        onlineStudents.length === 0
-          ? "접속한 학생이 없어요."
-          : `팀당 인원은 1부터 ${onlineStudents.length} 사이의 숫자로 써 주세요.`
-      )
-      return
-    }
-    split(teamCount)
-  }
-  const handleReshuffle = () => split(draft.teams.length)
-
-  const handleDragStart = (event: DragStartEvent) => setActiveId(String(event.active.id))
-  const handleDragEnd = (event: DragEndEvent) => {
-    setActiveId(null)
-    if (!event.over) return
-    move(String(event.active.id), parseColumnId(String(event.over.id)))
+    if (teams) setDraft({ kind: "teams", teams })
   }
 
   const publish = async () => {
@@ -241,7 +171,6 @@ function Builder({
     })),
   ]
 
-  const activeParticipant = activeId ? byId.get(activeId) : undefined
   const dirty = publishedSig !== signature(cleanDraft)
   const status =
     publishedSig === null
@@ -250,18 +179,31 @@ function Builder({
         ? "바뀐 내용이 있어요. 다시 완료해야 학생 화면에 보여요."
         : "학생 화면에 보이고 있어요."
 
-  const renderCard = (p: Participant, currentIndex: Destination) => (
-    <StudentCard
-      key={p.id}
-      participant={p}
-      online={isOnline(p)}
-      isNew={!p.added_by_teacher && p.joined_at > startedAt}
-      destinations={destinations}
-      current={currentIndex}
-      onMove={(to) => move(p.id, to)}
-      onRemove={p.added_by_teacher ? () => void removeManual(p.id) : undefined}
-    />
-  )
+  const renderCard = (id: string, currentIndex: Destination) => {
+    const p = byId.get(id)
+    if (!p) return null
+    const online = isOnline(p)
+    return (
+      <StudentCard
+        key={p.id}
+        id={p.id}
+        name={p.nickname}
+        dimmed={!online}
+        destinations={destinations}
+        current={currentIndex}
+        onMove={(to) => move(p.id, to)}
+        onRemove={p.added_by_teacher ? () => void removeManual(p.id) : undefined}
+      >
+        {!p.added_by_teacher && p.joined_at > startedAt && (
+          <span className="rounded bg-primary/10 px-1.5 py-0.5 text-xs text-primary">
+            새로 들어옴
+          </span>
+        )}
+        {p.added_by_teacher && <span className="text-xs text-muted-foreground">직접 추가</span>}
+        {!online && <span className="text-xs">연결 끊김</span>}
+      </StudentCard>
+    )
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -278,90 +220,31 @@ function Builder({
       </header>
 
       <section aria-label="팀 만들기" className="flex flex-col gap-4 rounded-lg border p-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <Button variant="outline" className="min-h-11" onClick={handleAll} disabled={!ready}>
-            개인 활동
-          </Button>
-
-          {/* 팀으로 나누기: 기준 선택, 숫자 입력, 실행이 한 줄에 같은 높이로 놓인다. */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div
-              role="group"
-              aria-label="나누는 기준"
-              className="flex h-11 items-center gap-1 rounded-lg border p-1"
-            >
-              {(
-                [
-                  ["count", "팀 개수"],
-                  ["size", "팀당 인원"],
-                ] as const
-              ).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={splitBy === value}
-                  onClick={() => {
-                    setSplitBy(value)
-                    setSplitError(null)
-                  }}
-                  className={cn(
-                    "h-full rounded-md px-3 text-sm",
-                    splitBy === value ? "bg-muted font-medium" : "text-muted-foreground"
-                  )}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <Label htmlFor="team-count" className="sr-only">
-              {splitBy === "count" ? "팀 개수" : "팀당 인원"}
-            </Label>
-            <div className="flex items-center gap-1.5">
-              <Input
-                id="team-count"
-                inputMode="numeric"
-                className="h-11 w-16 text-center"
-                value={teamCountText}
-                onChange={(e) => setTeamCountText(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") handleSplit()
-                }}
-              />
-              <span aria-hidden className="text-sm text-muted-foreground">
-                {splitBy === "count" ? "개" : "명"}
-              </span>
-            </div>
-            <Button className="min-h-11" onClick={handleSplit} disabled={!ready}>
-              나누기
+        <SplitControls
+          total={onlineStudents.length}
+          emptyMessage="접속한 학생이 없어요."
+          disabled={!ready}
+          onSplit={split}
+          onReshuffle={
+            draft.kind === "teams" && draft.teams.length > 0
+              ? () => split(draft.teams.length)
+              : undefined
+          }
+          before={
+            <Button variant="outline" className="min-h-11" onClick={handleAll} disabled={!ready}>
+              개인 활동
             </Button>
-            {draft.kind === "teams" && draft.teams.length > 0 && (
-              <Button
-                variant="outline"
-                className="min-h-11"
-                onClick={handleReshuffle}
-                disabled={!ready}
-              >
-                다시 섞기
-              </Button>
-            )}
-          </div>
-
-          <Button
-            variant="outline"
-            className="min-h-11"
-            onClick={() => setDraft((current) => addTeam(current))}
-          >
-            팀 추가
-          </Button>
-        </div>
-        {splitError && (
-          <p role="alert" className="text-sm text-destructive">
-            {splitError}
-          </p>
-        )}
-        <p className="text-sm text-muted-foreground">
-          학생 카드를 끌어서 옮길 수 있어요. 휴대폰에서는 카드를 길게 누른 채로 끌거나, 카드 옆의 선택 상자로 옮기세요.
-        </p>
+          }
+          after={
+            <Button
+              variant="outline"
+              className="min-h-11"
+              onClick={() => setDraft((current) => addTeam(current))}
+            >
+              팀 추가
+            </Button>
+          }
+        />
       </section>
 
       <details className="rounded-lg border">
@@ -386,59 +269,15 @@ function Builder({
         </div>
       )}
 
-      <DndContext
-        sensors={sensors}
-        onDragStart={handleDragStart}
-        onDragEnd={handleDragEnd}
-        onDragCancel={() => setActiveId(null)}
-      >
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          <Column id={POOL} title="미배정" count={pool.length} testId="pool">
-            {pool.length === 0 ? (
-              <p className="text-sm text-muted-foreground">미배정 학생이 없어요.</p>
-            ) : (
-              pool.map((p) => renderCard(p, POOL))
-            )}
-          </Column>
-
-          {cleanDraft.teams.map((team, index) => (
-            <Column
-              key={index}
-              id={columnId(index)}
-              title={draft.kind === "all" ? "전체 활동" : `${index + 1}팀`}
-              count={team.length}
-              testId={`team-${index + 1}`}
-            >
-              {team.length === 0 ? (
-                <div className="flex flex-col items-start gap-2">
-                  <p className="text-sm text-muted-foreground">여기로 학생을 끌어 오세요.</p>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="min-h-11"
-                    onClick={() => setDraft((current) => removeTeam(current, index))}
-                  >
-                    빈 팀 지우기
-                  </Button>
-                </div>
-              ) : (
-                team
-                  .map((id) => byId.get(id))
-                  .filter((p): p is Participant => Boolean(p))
-                  .map((p) => renderCard(p, index))
-              )}
-            </Column>
-          ))}
-        </div>
-
-        <DragOverlay>
-          {activeParticipant ? (
-            <span className="inline-flex min-h-11 items-center rounded-md border bg-background px-3 text-sm shadow-lg">
-              {activeParticipant.nickname}
-            </span>
-          ) : null}
-        </DragOverlay>
-      </DndContext>
+      <TeamBoard
+        pool={pool.map((p) => p.id)}
+        teams={cleanDraft.teams}
+        teamTitle={(index) => (draft.kind === "all" ? "전체 활동" : `${index + 1}팀`)}
+        nameOf={(id) => byId.get(id)?.nickname}
+        renderCard={renderCard}
+        onMove={move}
+        onRemoveTeam={(index) => setDraft((current) => removeTeam(current, index))}
+      />
 
       <section
         aria-label="완료"
@@ -477,112 +316,6 @@ function Builder({
           </Button>
         )}
       </section>
-    </div>
-  )
-}
-
-function Column({
-  id,
-  title,
-  count,
-  testId,
-  children,
-}: {
-  id: string
-  title: string
-  count: number
-  testId: string
-  children: React.ReactNode
-}) {
-  const { setNodeRef, isOver } = useDroppable({ id })
-
-  // details로 감싸서 휴대폰에서 칸을 접었다 펼 수 있다.
-  return (
-    <details open className="rounded-lg border" data-testid={testId}>
-      <summary className="flex min-h-11 cursor-pointer items-center justify-between px-3 font-medium">
-        <span>{title}</span>
-        <span className="text-sm text-muted-foreground tabular-nums">{count}명</span>
-      </summary>
-      <div
-        ref={setNodeRef}
-        className={cn("flex min-h-24 flex-wrap content-start gap-2 p-3", isOver && "bg-muted")}
-      >
-        {children}
-      </div>
-    </details>
-  )
-}
-
-function StudentCard({
-  participant,
-  online,
-  isNew,
-  destinations,
-  current,
-  onMove,
-  onRemove,
-}: {
-  participant: Participant
-  online: boolean
-  isNew: boolean
-  destinations: { value: Destination; label: string }[]
-  current: Destination
-  onMove: (to: Destination) => void
-  onRemove?: () => void
-}) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
-    id: participant.id,
-  })
-
-  return (
-    <div className="flex items-center gap-1">
-      <div
-        ref={setNodeRef}
-        {...listeners}
-        {...attributes}
-        className={cn(
-          "inline-flex min-h-11 cursor-grab touch-manipulation items-center gap-2 rounded-md border bg-background px-3 text-sm select-none",
-          !online && "text-muted-foreground opacity-60",
-          isDragging && "opacity-30"
-        )}
-      >
-        <span>{participant.nickname}</span>
-        {isNew && (
-          <span className="rounded bg-primary/10 px-1.5 py-0.5 text-xs text-primary">
-            새로 들어옴
-          </span>
-        )}
-        {participant.added_by_teacher && (
-          <span className="text-xs text-muted-foreground">직접 추가</span>
-        )}
-        {!online && <span className="text-xs">연결 끊김</span>}
-      </div>
-      {onRemove && (
-        <button
-          type="button"
-          aria-label={`${participant.nickname} 지우기`}
-          onClick={onRemove}
-          className="inline-flex size-11 items-center justify-center rounded-md border text-sm text-muted-foreground hover:bg-muted"
-        >
-          ×
-        </button>
-      )}
-      {/* 끌기가 불편한 화면을 위한 대체 조작. 큰 화면에서는 숨긴다. */}
-      <select
-        aria-label={`${participant.nickname} 옮기기`}
-        className="h-11 w-20 rounded-md border bg-background px-1 text-sm lg:hidden"
-        value={String(current)}
-        onChange={(e) => {
-          const raw = e.target.value
-          onMove(raw === POOL ? POOL : Number(raw))
-        }}
-      >
-        {destinations.map((d) => (
-          <option key={String(d.value)} value={String(d.value)}>
-            {d.label}
-          </option>
-        ))}
-      </select>
     </div>
   )
 }
