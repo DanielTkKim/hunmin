@@ -3,7 +3,9 @@
 import type { RealtimeChannel } from "@supabase/supabase-js"
 import { useCallback, useEffect, useRef, useState } from "react"
 
+import { ChosungStudent } from "@/components/chosung-student"
 import { WordOrderStudent } from "@/components/word-order-student"
+import type { MyPlay } from "@/lib/chosung"
 import {
   ACTIVITY_CHANGED_EVENT,
   CLASS_ENDED_EVENT,
@@ -27,23 +29,31 @@ export function ClassLive({
   nickname,
   initialTeam,
   initialActivity,
+  initialPlay,
 }: {
   sessionId: string
   userId: string
   nickname: string
   initialTeam: MyTeam | null
   initialActivity: MyActivity | null
+  initialPlay: MyPlay | null
 }) {
   const [connected, setConnected] = useState(false)
   const [team, setTeam] = useState<MyTeam | null>(initialTeam)
   const [activity, setActivity] = useState<MyActivity | null>(initialActivity)
+  const [play, setPlay] = useState<MyPlay | null>(initialPlay)
   const [ended, setEnded] = useState(false)
   const channelRef = useRef<RealtimeChannel | null>(null)
 
   const refreshActivity = useCallback(async () => {
     const supabase = createClient()
-    const { data } = await supabase.rpc("my_activity")
-    setActivity(toMyActivity(data))
+    // 쓰기 활동과 놀이는 한 수업에 하나만 있어서 함께 불러온다.
+    const [writing, game] = await Promise.all([
+      supabase.rpc("my_activity"),
+      supabase.rpc("my_play"),
+    ])
+    setActivity(toMyActivity(writing.data))
+    setPlay(game.data as MyPlay | null)
   }, [])
 
   useEffect(() => {
@@ -130,6 +140,36 @@ export function ClassLive({
     return null
   }
 
+  // 먼저 도착한 학생이 득점하거나 버튼을 잡으면 강사와 다른 학생 화면도 다시 불러와야 한다.
+  const notifyPlay = async () => {
+    await notifySubmission()
+    await channelRef.current?.send({
+      type: "broadcast",
+      event: ACTIVITY_CHANGED_EVENT,
+      payload: {},
+    })
+    await refreshActivity()
+  }
+
+  const answer = async (text: string) => {
+    if (!play) return "closed"
+    const { data, error } = await createClient().rpc("chosung_answer", {
+      p_run_id: play.runId,
+      p_position: play.position,
+      p_text: text,
+    })
+    if (error) return "error"
+    if (data === "correct") await notifyPlay()
+    else if (data === "closed") await refreshActivity()
+    return data as string
+  }
+
+  const buzz = async () => {
+    if (!play) return
+    await createClient().rpc("chosung_buzz", { p_run_id: play.runId, p_position: play.position })
+    await notifyPlay()
+  }
+
   if (ended) {
     return (
       <div className="flex w-full max-w-sm flex-col items-center gap-2 text-center">
@@ -151,8 +191,9 @@ export function ClassLive({
       {activity && (
         <WordOrderStudent activity={activity} onSubmit={submit} onCancel={cancelSubmission} />
       )}
-      {/* 문제를 풀고 있을 때는 문제에 집중하도록 팀 안내를 숨긴다. */}
-      {(!activity || activity.status === "revealed") && (
+      {play && <ChosungStudent play={play} nickname={nickname} onAnswer={answer} onBuzz={buzz} />}
+      {/* 문제를 풀거나 놀이를 할 때는 집중하도록 팀 안내를 숨긴다. */}
+      {!play && (!activity || activity.status === "revealed") && (
         <TeamPanel team={team} nickname={nickname} />
       )}
       <p className="text-sm text-muted-foreground" aria-live="polite">
