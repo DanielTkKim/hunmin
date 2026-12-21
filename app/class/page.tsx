@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation"
 
 import { ClassLive } from "@/components/class-live"
+import type { MyPlay } from "@/lib/chosung"
 import { toMyTeam } from "@/lib/class-session"
 import { toMyActivity } from "@/lib/word-order"
 import { createClient } from "@/lib/supabase/server"
@@ -46,6 +47,7 @@ export default async function ClassPage() {
 
   const { data: teamRows } = await supabase.rpc("my_team")
   const { data: activityRows } = await supabase.rpc("my_activity")
+  const { data: play } = await supabase.rpc("my_play")
 
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
@@ -58,6 +60,7 @@ export default async function ClassPage() {
         nickname={mine.out_nickname}
         initialTeam={toMyTeam(teamRows)}
         initialActivity={toMyActivity(activityRows)}
+        initialPlay={play as MyPlay | null}
       />
     </main>
   )

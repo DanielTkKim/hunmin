@@ -1,6 +1,6 @@
 // 활동 메뉴의 분야 탭과 하위 활동 목록. activity-spec.md §2를 따른다.
 
-export type ActivityTabId = "writing" | "reading" | "speaking"
+export type ActivityTabId = "writing" | "reading" | "speaking" | "play"
 
 export type Activity = {
   slug: string
@@ -28,6 +28,17 @@ export const ACTIVITY_TABS: ActivityTab[] = [
   },
   { id: "reading", label: "읽기", activities: [] },
   { id: "speaking", label: "말하기", activities: [] },
+  {
+    id: "play",
+    label: "놀이",
+    activities: [
+      {
+        slug: "chosung",
+        title: "초성 놀이",
+        description: "초성을 보고 가장 먼저 단어를 맞혀요",
+      },
+    ],
+  },
 ]
 
 export const DEFAULT_ACTIVITY_TAB: ActivityTabId = "writing"
