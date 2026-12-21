@@ -7,6 +7,7 @@ import { useState, useSyncExternalStore } from "react"
 
 import { ManualAddStudents } from "@/components/manual-add-students"
 import { ParticipantList } from "@/components/participant-list"
+import { QuickTeamsCard } from "@/components/quick-teams-card"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Card,
@@ -95,26 +96,29 @@ export function AdminDashboard({
 
   if (!session) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg font-medium tracking-normal">
-            수업 관리
-          </CardTitle>
-          <CardDescription>
-            수업을 시작하면 학생이 들어올 수 있는 QR 코드가 나와요.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          {error && (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-          )}
-          <Button onClick={startSession} disabled={busy} className="w-fit">
-            {busy ? "여는 중..." : "수업 시작"}
-          </Button>
-        </CardContent>
-      </Card>
+      <>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg font-medium tracking-normal">
+              수업 관리
+            </CardTitle>
+            <CardDescription>
+              수업을 시작하면 학생이 들어올 수 있는 QR 코드가 나와요.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            {error && (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            )}
+            <Button onClick={startSession} disabled={busy} className="w-fit">
+              {busy ? "여는 중..." : "수업 시작"}
+            </Button>
+          </CardContent>
+        </Card>
+        <QuickTeamsCard />
+      </>
     )
   }
 
@@ -259,6 +263,8 @@ function OpenSession({
           </div>
         </CardContent>
       </Card>
+
+      <QuickTeamsCard />
 
       <Card>
         <CardHeader>

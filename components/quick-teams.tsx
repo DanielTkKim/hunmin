@@ -1,5 +1,6 @@
 "use client"
 
+import { Pencil, Trash2 } from "lucide-react"
 import { useEffect, useState } from "react"
 
 import { SplitControls, StudentCard, TeamBoard } from "@/components/team-board"
@@ -279,9 +280,10 @@ function RosterEditor({
           </p>
         )}
 
-        <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        {/* 한 줄에 한 명씩. 이름과 버튼이 멀어지지 않게 너비를 좁힌다. */}
+        <ul className="flex w-full max-w-sm flex-col divide-y">
           {students.map((s) => (
-            <li key={s.id} className="flex items-center gap-1">
+            <li key={s.id} className="flex items-center gap-1 py-1">
               {editing?.id === s.id ? (
                 <>
                   <Input
@@ -307,21 +309,25 @@ function RosterEditor({
                 <>
                   <span className="flex-1 truncate text-sm">{s.name}</span>
                   <Button
-                    variant="outline"
-                    className="min-h-11"
+                    variant="ghost"
+                    size="icon"
+                    className="size-11"
                     aria-label={`${s.name} 고치기`}
+                    title="고치기"
                     onClick={() => setEditing({ id: s.id, name: s.name })}
                   >
-                    고치기
+                    <Pencil aria-hidden />
                   </Button>
                   <Button
-                    variant="outline"
-                    className="min-h-11"
+                    variant="ghost"
+                    size="icon"
+                    className="size-11"
                     aria-label={`${s.name} 지우기`}
+                    title="지우기"
                     onClick={() => void remove(s.id)}
                     disabled={busy}
                   >
-                    지우기
+                    <Trash2 aria-hidden />
                   </Button>
                 </>
               )}
