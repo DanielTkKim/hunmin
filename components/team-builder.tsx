@@ -13,6 +13,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core"
+import { useRouter } from "next/navigation"
 import { useEffect, useState, useSyncExternalStore } from "react"
 
 import { Button } from "@/components/ui/button"
@@ -100,6 +101,8 @@ function Builder({
 }) {
   const { participants, onlineIds, connected, notifyTeamChanged, reload } =
     useClassChannel(sessionId)
+
+  const router = useRouter()
 
   const [draft, setDraft] = useState<Draft>(
     () => loadDraft(sessionId) ?? published ?? { kind: "teams", teams: [] }
@@ -209,14 +212,16 @@ function Builder({
       p_mode: cleanDraft.kind,
       p_teams: cleanDraft.teams,
     })
-    setPublishing(false)
-    setConfirming(false)
     if (error) {
+      setPublishing(false)
+      setConfirming(false)
       setPublishError(publishErrorMessage(error.message))
       return
     }
     setPublishedSig(signature(cleanDraft))
+    // 화면을 옮기면 채널이 닫히므로 학생에게 먼저 알린다. 버튼은 넘어갈 때까지 눌리지 않게 둔다.
     await notifyTeamChanged()
+    router.push("/admin/activities")
   }
 
   const handleComplete = () => {
