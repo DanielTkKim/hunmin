@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest"
 
-import { getChosung, parseWordList, rankScores } from "@/lib/chosung"
+import { getChosung, parseWordList, pointsFor, rankScores } from "@/lib/chosung"
 
 describe("getChosung", () => {
   test.each([
@@ -10,6 +10,20 @@ describe("getChosung", () => {
     ["힣가", "ㅎㄱ"],
   ])("%s의 초성은 %s다", (word, expected) => {
     expect(getChosung(word)).toBe(expected)
+  })
+})
+
+describe("pointsFor", () => {
+  test.each([
+    [10_000, 3],
+    [6_700, 3],
+    [6_600, 2],
+    [3_400, 2],
+    [3_300, 1],
+    [1, 1],
+    [0, 0],
+  ])("%dms 남으면 %d점이다", (remaining, points) => {
+    expect(pointsFor(remaining)).toBe(points)
   })
 })
 
