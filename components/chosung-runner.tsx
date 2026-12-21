@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react"
 
 import { ManualAddStudents } from "@/components/manual-add-students"
 import { ScoreRanking } from "@/components/score-ranking"
+import { TimeBar } from "@/components/time-bar"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
   PLAY_MODES,
@@ -232,17 +233,24 @@ export function ChosungRunner({ sessionId }: { sessionId: string }) {
               <p data-testid="chosung" className="text-6xl font-bold tracking-widest break-all">
                 {run.chosung}
               </p>
+              {(run.phase === "open" || run.phase === "buzzed") && run.remainingMs !== null && (
+                <TimeBar
+                  key={`${run.runId}-${run.position}-${run.remainingMs}`}
+                  remainingMs={run.remainingMs}
+                  paused={run.phase === "buzzed"}
+                />
+              )}
               {run.phase === "revealed" && (
                 <>
                   <p data-testid="answer" className="text-2xl font-semibold">
                     {run.answers?.join(", ")}
                   </p>
-                  <p>{run.winnerName ? `${run.winnerName} +1점` : "맞힌 사람이 없어요."}</p>
+                  <p>{run.winnerName ? `${run.winnerName} +${run.points}점` : "맞힌 사람이 없어요."}</p>
                 </>
               )}
               {run.phase === "open" && run.mode === "talk" && (
                 <p className="text-sm text-muted-foreground">
-                  맞힌 학생의 이름 옆 +1을 눌러 주세요.
+                  점수판에서 맞힌 학생의 맞힘을 눌러 주세요.
                 </p>
               )}
               {run.phase === "buzzed" && (
@@ -365,6 +373,18 @@ export function ChosungRunner({ sessionId }: { sessionId: string }) {
               <li key={p.id} className="flex items-center gap-2 py-1">
                 <span className="flex-1 truncate text-sm">{p.nickname}</span>
                 <span className="text-sm tabular-nums">{p.score}점</span>
+                {run?.mode === "talk" && run.phase === "open" && !showSetup && (
+                  <Button
+                    className="min-h-11"
+                    aria-label={`${p.nickname} 맞힘`}
+                    disabled={busy}
+                    onClick={() =>
+                      void call("chosung_award", { p_run_id: run.runId, p_participant_id: p.id })
+                    }
+                  >
+                    맞힘
+                  </Button>
+                )}
                 {([-1, 1] as const).map((delta) => (
                   <Button
                     key={delta}

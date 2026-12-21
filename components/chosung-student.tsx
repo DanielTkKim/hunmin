@@ -3,6 +3,7 @@
 import { useState } from "react"
 
 import { ScoreRanking } from "@/components/score-ranking"
+import { TimeBar } from "@/components/time-bar"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import type { MyPlay } from "@/lib/chosung"
@@ -16,7 +17,7 @@ export function ChosungStudent({
 }: {
   play: MyPlay
   nickname: string
-  // correct, wrong, too_soon, closed 중 하나를 돌려준다.
+  // correct, wrong, too_soon, timeout, closed 중 하나를 돌려준다.
   onAnswer: (text: string) => Promise<string>
   onBuzz: () => Promise<void>
 }) {
@@ -38,6 +39,13 @@ export function ChosungStudent({
       <p data-testid="chosung" className="text-5xl font-bold tracking-widest break-all">
         {play.chosung}
       </p>
+      {(play.phase === "open" || play.phase === "buzzed") && play.remainingMs !== null && (
+        <TimeBar
+          key={`${play.runId}-${play.position}-${play.remainingMs}`}
+          remainingMs={play.remainingMs}
+          paused={play.phase === "buzzed"}
+        />
+      )}
 
       {play.phase === "revealed" && (
         <>
@@ -46,7 +54,7 @@ export function ChosungStudent({
           </p>
           <p>
             {play.isWinner
-              ? "맞혔어요! +1점"
+              ? `맞혔어요! +${play.points}점`
               : play.winnerName
                 ? `${play.winnerName} 학생이 맞혔어요.`
                 : "맞힌 사람이 없어요."}
@@ -87,6 +95,7 @@ function AnswerForm({ onAnswer }: { onAnswer: (text: string) => Promise<string> 
     const result = await onAnswer(text)
     setBusy(false)
     if (result === "wrong") setMessage("틀렸어요. 3초 뒤에 다시 해 보세요.")
+    else if (result === "timeout") setMessage("시간이 끝났어요.")
     else if (result === "too_soon") setMessage("조금만 기다렸다가 다시 해 보세요.")
     else if (result === "error") setMessage("잘 안 됐어요. 다시 해 주세요.")
   }

@@ -3,6 +3,15 @@
 export const WORD_LIMIT = 50
 export const WORD_MAX_LENGTH = 20
 export const TITLE_MAX_LENGTH = 50
+export const TIME_LIMIT_MS = 10_000
+
+// 남은 시간으로 지금 맞히면 받는 점수를 정한다. 실제 점수는 서버(private.chosung_points)가 정한다.
+export const pointsFor = (remainingMs: number) => {
+  const elapsed = TIME_LIMIT_MS - remainingMs
+  if (elapsed >= TIME_LIMIT_MS) return 0
+  if (elapsed < TIME_LIMIT_MS / 3) return 3
+  return elapsed < (TIME_LIMIT_MS * 2) / 3 ? 2 : 1
+}
 
 export type PlayMode = "talk" | "type" | "buzz"
 export type PlayPhase = "waiting" | "open" | "buzzed" | "revealed" | "finished"
@@ -58,6 +67,9 @@ export type PlayState = {
   chosung: string | null
   answers: string[] | null
   winnerName: string | null
+  // 이번 문제의 득점자가 받은 점수
+  points: number
+  remainingMs: number | null
   buzzerName: string | null
 }
 
